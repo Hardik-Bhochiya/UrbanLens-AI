@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # UrbanLens-AI
 
 UrbanLens-AI is a civic assistance and complaint management platform in initial development. This repository contains a navigable UI preview, a secured Spring API and an internal AI service. Registration, complaint processing, dashboards, storage operations and model inference are not implemented.
@@ -87,3 +88,6 @@ Alternatively use Python 3.11 with `python -m venv .venv311`, activate it and ru
 ## Team workflow
 
 Branch from main, keep changes scoped to a feature, and add tests with behavior. Create controller, service, repository, entity and DTO packages only when needed. Update the environment examples and docs for configuration changes. Run the frontend build, backend tests, Compose validation and affected smoke checks before opening a pull request. Review the diff for secrets, data and model artifacts. Never edit an applied migration; add a new version instead.
+=======
+# UrbanLens-AI
+>>>>>>> 853107f78eea4e96673620d30bab419620eaa7c7
