@@ -1,0 +1,10 @@
+.env*
+.git
+node_modules
+dist
+target
+.venv*
+**/__pycache__
+datasets
+model_weights
+*.log
