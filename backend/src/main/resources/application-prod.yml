@@ -1,0 +1,8 @@
+urbanlens:
+  auth:
+    secret: ${JWT_SECRET}
+    require-secret: true
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:}
+  integration:
+    ai-base-url: ${AI_SERVICE_URL}

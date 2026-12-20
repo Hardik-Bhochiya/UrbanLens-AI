@@ -1,11 +1,17 @@
 package com.urbanlens.common;
 
-public record ApiResponse<T>(boolean success, T data, String error) {
+import java.util.List;
+
+public record ApiResponse<T>(boolean success, T data, ApiError error) {
     public static <T> ApiResponse<T> ok(T data) {
         return new ApiResponse<>(true, data, null);
     }
 
-    public static ApiResponse<Void> failure(String error) {
-        return new ApiResponse<>(false, null, error);
+    public static ApiResponse<Void> failure(ErrorCode code) {
+        return failure(code, List.of());
+    }
+
+    public static ApiResponse<Void> failure(ErrorCode code, List<ValidationIssue> issues) {
+        return new ApiResponse<>(false, null, new ApiError(code, code.message(), List.copyOf(issues)));
     }
 }
