@@ -1,10 +1,9 @@
 import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth, primaryRole, type UserProfile } from '../../context/AuthContext'
-import { defaultMunicipalityCode } from '../../config/env'
 
 const ERROR_MESSAGES: Record<string, string> = {
-  INVALID_CREDENTIALS: 'Invalid email, password or municipality code.',
+  INVALID_CREDENTIALS: 'Invalid email or password.',
   EMAIL_ALREADY_REGISTERED: 'An account with this email already exists.',
   VALIDATION_FAILED: 'Please check the form — some fields are invalid.',
   MALFORMED_REQUEST: 'Request was malformed. Please try again.',
@@ -13,18 +12,22 @@ const ERROR_MESSAGES: Record<string, string> = {
   ACCESS_DENIED: 'You do not have permission to do that.',
   NOT_FOUND: 'Not found.',
   CONFLICT: 'This conflicts with existing data.',
+  IDEMPOTENCY_CONFLICT: 'This submission key was already used with different details.',
+  LOCATION_OUT_OF_BOUNDS: 'The reported location is outside the city boundary.',
+  INACTIVE_REFERENCE: 'The selected category or resource is no longer active.',
+  INVALID_COMPLAINT_STATE: 'This complaint cannot be updated in its current state.',
+  INVALID_GEOMETRY: 'The provided boundary geometry is invalid.',
   INTERNAL_ERROR: 'Server error. Please try again later.',
 }
 
 export function extractErrorMessage(err: unknown): string {
   const anyErr = err as {
-    response?: { data?: { error?: string; message?: string } }
+    response?: { data?: { error?: { code?: string; message?: string } | string; message?: string } }
     message?: string
   }
-  const code = anyErr?.response?.data?.error
-  if (typeof code === 'string' && code) {
-    return ERROR_MESSAGES[code] ?? code
-  }
+  const rawError = anyErr?.response?.data?.error
+  const code = typeof rawError === 'string' ? rawError : rawError?.code
+  if (code) return ERROR_MESSAGES[code] ?? (typeof rawError === 'object' ? rawError.message : undefined) ?? code
   return anyErr?.response?.data?.message ?? anyErr?.message ?? ''
 }
 
@@ -36,7 +39,6 @@ export default function Login() {
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [municipalityCode, setMunicipalityCode] = useState(defaultMunicipalityCode)
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
@@ -45,7 +47,7 @@ export default function Login() {
     setError('')
     setSubmitting(true)
     try {
-      await login(email, password, municipalityCode)
+      await login(email, password)
       const saved = JSON.parse(localStorage.getItem('urbanlens_user') || 'null') as UserProfile | null
       const role = primaryRole(saved)
       const target = from || (role === 'ADMIN' ? '/admin' : '/citizen')
@@ -63,16 +65,6 @@ export default function Login() {
       <p className="mt-2 text-sm text-slate-400">Sign in to report or track civic issues.</p>
 
       <form onSubmit={handleSubmit} className="mt-6 space-y-4">
-        <div>
-          <label className="block text-sm font-medium text-slate-200" htmlFor="municipality">
-            Municipality code
-          </label>
-          <input
-            id="municipality" required value={municipalityCode}
-            onChange={(e) => setMunicipalityCode(e.target.value)}
-            className="mt-1 w-full rounded-lg border border-[#1c241c] bg-white/[0.03] px-3 py-2 text-white outline-none focus:border-[#7CFF3A]"
-          />
-        </div>
         <div>
           <label className="block text-sm font-medium text-slate-200" htmlFor="email">Email</label>
           <input

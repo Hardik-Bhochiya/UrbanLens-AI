@@ -34,7 +34,7 @@ public class AccountService {
 
     @Transactional
     public UserProfile register(Register request) {
-        UUID municipalityId = users.activeMunicipality(request.municipalityCode()).orElseThrow(AccountService::notFound);
+        UUID municipalityId = users.activeMunicipality().orElseThrow(AccountService::notFound);
         UUID userId = createAccount(request.email(), request.displayName(), request.password(), municipalityId, Role.CITIZEN);
         return profile(userId, municipalityId);
     }

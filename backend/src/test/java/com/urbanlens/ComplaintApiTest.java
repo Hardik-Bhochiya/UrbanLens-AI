@@ -17,7 +17,12 @@ import com.urbanlens.complaint.entity.ComplaintSource;
 import com.urbanlens.complaint.entity.ComplaintStatus;
 import com.urbanlens.complaint.service.ComplaintService;
 import com.urbanlens.department.service.DepartmentAdminService;
+import com.urbanlens.evidence.service.DatabaseComplaintEvidencePort;
+import com.urbanlens.evidence.service.EvidenceService;
 import com.urbanlens.location.PostGisComplaintLocationResolver;
+import com.urbanlens.location.entity.LocationSource;
+import com.urbanlens.location.repository.SpatialRepository;
+import com.urbanlens.location.service.LocationService;
 import com.urbanlens.municipality.service.MunicipalityAdminService;
 import com.urbanlens.security.AuthPrincipal;
 import com.urbanlens.security.JwtTokens;
@@ -77,6 +82,10 @@ class ComplaintApiTest {
     @MockitoBean private AuditService auditService;
     @MockitoBean private ComplaintService complaintService;
     @MockitoBean private PostGisComplaintLocationResolver locationResolver;
+    @MockitoBean private EvidenceService evidenceService;
+    @MockitoBean private DatabaseComplaintEvidencePort evidencePort;
+    @MockitoBean private SpatialRepository spatialRepository;
+    @MockitoBean private LocationService locationService;
 
     @Test
     void anonymousRequestsToAllComplaintRoutesReturn401() throws Exception {
@@ -211,7 +220,8 @@ class ComplaintApiTest {
         var draft = new ComplaintDetailResponse(
                 COMPLAINT_ID, null, MUNICIPALITY_ID, CITIZEN_ID, CATEGORY_ID, "water_supply", "Water supply",
                 WARD_ID, "ward-1", "Ward 1", null, "Water shortage", "Low pressure",
-                19.01, 72.85, null, ComplaintSource.MANUAL, ComplaintStatus.DRAFT, ComplaintPriority.NORMAL,
+                19.01, 72.85, null, LocationSource.MANUAL_PIN, false, false, null,
+                ComplaintSource.MANUAL, ComplaintStatus.DRAFT, ComplaintPriority.NORMAL,
                 null, List.of(),
                 List.of(new StatusHistoryEntryResponse(UUID.randomUUID(), 0L, null, ComplaintStatus.DRAFT,
                         CITIZEN_ID, "draft_created", now)),
@@ -245,7 +255,8 @@ class ComplaintApiTest {
         var summary = new ComplaintSummaryResponse(
                 COMPLAINT_ID, "UL-2026-100001", MUNICIPALITY_ID, CITIZEN_ID, CATEGORY_ID,
                 "water_supply", "Water supply", WARD_ID, "ward-1", "Ward 1", null,
-                "Water shortage in Block B", 19.01, 72.85, "Block B, Main Road",
+                "Water shortage in Block B", 19.01, 72.85, null, LocationSource.MANUAL_PIN, false, false,
+                "Block B, Main Road",
                 ComplaintSource.MANUAL, ComplaintStatus.SUBMITTED, ComplaintPriority.NORMAL,
                 now, 0L, now, now);
         when(complaintService.listMyComplaints(any(AuthPrincipal.class),
@@ -294,7 +305,7 @@ class ComplaintApiTest {
                 COMPLAINT_ID, "UL-2026-100001", MUNICIPALITY_ID, CITIZEN_ID, CATEGORY_ID,
                 "water_supply", "Water supply", WARD_ID, "ward-1", "Ward 1", null,
                 "Water shortage in Block B", "No water supply since yesterday morning across Block B.",
-                19.01, 72.85, "Block B, Main Road",
+                19.01, 72.85, null, LocationSource.MANUAL_PIN, false, false, "Block B, Main Road",
                 ComplaintSource.MANUAL, ComplaintStatus.SUBMITTED, ComplaintPriority.NORMAL,
                 IDEMPOTENCY_KEY, List.of(),
                 List.of(new StatusHistoryEntryResponse(UUID.randomUUID(), 0L, null, ComplaintStatus.SUBMITTED,

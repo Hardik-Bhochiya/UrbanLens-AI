@@ -11,10 +11,14 @@ spring:
     default: prod
   autoconfigure:
     exclude: org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration
+  servlet:
+    multipart:
+      max-file-size: 6MB
+      max-request-size: 7MB
   datasource:
-    url: ${DATABASE_URL}
-    username: ${DATABASE_USERNAME}
-    password: ${DATABASE_PASSWORD}
+    url: jdbc:postgresql://${DB_HOST}:${DB_PORT}/${DB_NAME}${DB_URL_PARAMS:}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
   jpa:
     open-in-view: false
     properties:
@@ -45,6 +49,34 @@ logging:
   pattern:
     level: '%5p [correlationId=%X{correlationId:-}] %kvp'
 urbanlens:
+  municipality:
+    code: ${MUNICIPALITY_CODE:}
   auth:
     issuer: ${JWT_ISSUER:https://urbanlens.local}
     secret: ${JWT_SECRET:}
+  storage:
+    provider: ${STORAGE_PROVIDER:minio}
+    endpoint: ${MINIO_ENDPOINT:}
+    access-key: ${MINIO_ACCESS_KEY:}
+    secret-key: ${MINIO_SECRET_KEY:}
+    bucket: ${MINIO_BUCKET:urbanlens-evidence}
+    local-base-path: ${LOCAL_STORAGE_PATH:./data/evidence}
+    max-file-size-bytes: ${IMAGE_MAX_SIZE_BYTES:5242880}
+    max-width-px: ${IMAGE_MAX_WIDTH_PX:6000}
+    max-height-px: ${IMAGE_MAX_HEIGHT_PX:6000}
+    min-width-px: ${IMAGE_MIN_WIDTH_PX:200}
+    min-height-px: ${IMAGE_MIN_HEIGHT_PX:200}
+    max-images-per-complaint: ${IMAGE_MAX_PER_COMPLAINT:5}
+    presigned-url-ttl: ${IMAGE_URL_TTL:5m}
+    exif-max-age: ${EVIDENCE_EXIF_MAX_AGE:7d}
+    exif-max-distance-meters: ${EVIDENCE_EXIF_MAX_DISTANCE_METERS:2000}
+  location:
+    google-maps-api-key: ${GOOGLE_MAPS_API_KEY:}
+    google-maps-base-url: ${GOOGLE_MAPS_BASE_URL:https://maps.googleapis.com}
+    connect-timeout: ${GOOGLE_MAPS_CONNECT_TIMEOUT:2s}
+    read-timeout: ${GOOGLE_MAPS_READ_TIMEOUT:4s}
+    default-nearby-radius-meters: ${LOCATION_DEFAULT_RADIUS_METERS:500}
+    max-nearby-radius-meters: ${LOCATION_MAX_RADIUS_METERS:5000}
+    gps-inconsistency-distance-meters: ${LOCATION_GPS_INCONSISTENCY_METERS:1000}
+    exif-inconsistency-distance-meters: ${EVIDENCE_EXIF_MAX_DISTANCE_METERS:2000}
+    flag-out-of-area-complaints: ${LOCATION_FLAG_OUT_OF_AREA:true}

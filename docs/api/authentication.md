@@ -55,14 +55,14 @@ Use `Content-Type: application/json` for requests with a body. Replace the sampl
 POST /api/v1/auth/register
 Content-Type: application/json
 
-{"email":"citizen@example.test","displayName":"Sample Citizen","password":"example-only-passphrase","municipalityCode":"pilot"}
+{"email":"citizen@example.test","displayName":"Sample Citizen","password":"example-only-passphrase"}
 ```
 
 ```http
 POST /api/v1/auth/login
 Content-Type: application/json
 
-{"email":"citizen@example.test","password":"example-only-passphrase","municipalityCode":"pilot"}
+{"email":"citizen@example.test","password":"example-only-passphrase"}
 ```
 
 ```json

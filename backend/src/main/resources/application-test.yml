@@ -12,3 +12,8 @@ urbanlens:
     allowed-origins: http://localhost:5173
   integration:
     ai-base-url: http://127.0.0.1:8000
+  storage:
+    provider: local
+    local-base-path: ./target/test-evidence
+  location:
+    google-maps-api-key: ""

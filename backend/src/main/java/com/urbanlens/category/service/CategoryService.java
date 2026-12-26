@@ -25,6 +25,7 @@ import com.urbanlens.security.AuthPrincipal;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -44,14 +45,17 @@ public class CategoryService {
     private final DepartmentJpaRepository departments;
     private final CategoryDepartmentJpaRepository mappings;
     private final AuditService audit;
+    private final String configuredMunicipalityCode;
 
     public CategoryService(MunicipalityJpaRepository municipalities, CategoryJpaRepository categories,
-            DepartmentJpaRepository departments, CategoryDepartmentJpaRepository mappings, AuditService audit) {
+            DepartmentJpaRepository departments, CategoryDepartmentJpaRepository mappings, AuditService audit,
+            @Value("${urbanlens.municipality.code:}") String configuredMunicipalityCode) {
         this.municipalities = municipalities;
         this.categories = categories;
         this.departments = departments;
         this.mappings = mappings;
         this.audit = audit;
+        this.configuredMunicipalityCode = configuredMunicipalityCode == null ? "" : configuredMunicipalityCode.strip();
     }
 
     @PreAuthorize("hasRole('ADMIN') and #actor == authentication.principal")
@@ -134,10 +138,19 @@ public class CategoryService {
     }
 
     @Transactional(readOnly = true)
-    public PageResponse<PublicCategoryResponse> listPublicActiveCategories(String municipalityCode,
-            int page, int size) {
-        Municipality municipality = municipalities.findByCodeAndActiveTrue(municipalityCode.strip())
-                .orElseThrow(CategoryService::notFound);
+    public PageResponse<PublicCategoryResponse> listPublicActiveCategories(int page, int size) {
+        Municipality municipality;
+        if (!configuredMunicipalityCode.isEmpty()) {
+            municipality = municipalities.findByCodeAndActiveTrue(configuredMunicipalityCode)
+                    .orElseThrow(CategoryService::notFound);
+        } else {
+            List<Municipality> active = municipalities.findAllByActiveTrue();
+            if (active.size() > 1) {
+                throw new IllegalStateException(
+                        "Multiple active municipalities found; configure urbanlens.municipality.code");
+            }
+            municipality = active.stream().findFirst().orElseThrow(CategoryService::notFound);
+        }
         var pageable = PageRequest.of(page, size, CATEGORY_SORT);
         var result = categories.findByMunicipalityIdAndActive(municipality.getId(), true, pageable);
         return PageResponse.of(result.map(CategoryService::toPublicResponse));

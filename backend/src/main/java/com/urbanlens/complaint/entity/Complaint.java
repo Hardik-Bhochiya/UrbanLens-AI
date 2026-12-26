@@ -1,6 +1,7 @@
 package com.urbanlens.complaint.entity;
 
 import com.urbanlens.category.entity.Category;
+import com.urbanlens.location.entity.LocationSource;
 import com.urbanlens.municipality.entity.MunicipalArea;
 import com.urbanlens.municipality.entity.Municipality;
 import com.urbanlens.user.entity.UserAccount;
@@ -61,6 +62,19 @@ public class Complaint {
 
     @Column(name = "longitude")
     private Double longitude;
+
+    @Column(name = "location_accuracy_meters")
+    private Double locationAccuracyMeters;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "location_source", nullable = false, length = 24)
+    private LocationSource locationSource = LocationSource.MANUAL_PIN;
+
+    @Column(name = "out_of_area", nullable = false)
+    private boolean outOfArea;
+
+    @Column(name = "needs_location_review", nullable = false)
+    private boolean needsLocationReview;
 
     @Column(name = "address", length = 300)
     private String address;
@@ -167,6 +181,22 @@ public class Complaint {
 
     public Double getLongitude() {
         return longitude;
+    }
+
+    public Double getLocationAccuracyMeters() {
+        return locationAccuracyMeters;
+    }
+
+    public LocationSource getLocationSource() {
+        return locationSource;
+    }
+
+    public boolean isOutOfArea() {
+        return outOfArea;
+    }
+
+    public boolean isNeedsLocationReview() {
+        return needsLocationReview;
     }
 
     public String getAddress() {

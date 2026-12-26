@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonAnySetter;
 import com.urbanlens.complaint.entity.ComplaintPriority;
 import com.urbanlens.complaint.entity.ComplaintSource;
 import com.urbanlens.complaint.entity.ComplaintStatus;
+import com.urbanlens.location.entity.LocationSource;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
@@ -23,6 +24,8 @@ public final class ComplaintDtos {
             @Size(max = 5000) String description,
             @DecimalMin("-90.0") @DecimalMax("90.0") Double latitude,
             @DecimalMin("-180.0") @DecimalMax("180.0") Double longitude,
+            @DecimalMin("0.0") Double locationAccuracyMeters,
+            LocationSource locationSource,
             @Size(max = 300) String address) {
 
         @JsonAnySetter
@@ -37,6 +40,8 @@ public final class ComplaintDtos {
             @Size(max = 5000) String description,
             @DecimalMin("-90.0") @DecimalMax("90.0") Double latitude,
             @DecimalMin("-180.0") @DecimalMax("180.0") Double longitude,
+            @DecimalMin("0.0") Double locationAccuracyMeters,
+            LocationSource locationSource,
             @Size(max = 300) String address) {
 
         @JsonAnySetter
@@ -58,6 +63,8 @@ public final class ComplaintDtos {
             @NotBlank @Size(max = 5000) String description,
             @NotNull @DecimalMin("-90.0") @DecimalMax("90.0") Double latitude,
             @NotNull @DecimalMin("-180.0") @DecimalMax("180.0") Double longitude,
+            @DecimalMin("0.0") Double locationAccuracyMeters,
+            LocationSource locationSource,
             @Size(max = 300) String address,
             ComplaintSource source,
             UUID idempotencyKey) {
@@ -83,6 +90,10 @@ public final class ComplaintDtos {
             String title,
             Double latitude,
             Double longitude,
+            Double locationAccuracyMeters,
+            LocationSource locationSource,
+            boolean outOfArea,
+            boolean needsLocationReview,
             String address,
             ComplaintSource source,
             ComplaintStatus status,
@@ -119,6 +130,10 @@ public final class ComplaintDtos {
             String description,
             Double latitude,
             Double longitude,
+            Double locationAccuracyMeters,
+            LocationSource locationSource,
+            boolean outOfArea,
+            boolean needsLocationReview,
             String address,
             ComplaintSource source,
             ComplaintStatus status,

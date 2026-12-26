@@ -51,12 +51,14 @@ public interface ComplaintJpaRepository extends JpaRepository<Complaint, UUID> {
     @Query(value = """
             INSERT INTO complaints (
                 reference_number, municipality_id, citizen_id, category_id, municipal_area_id,
-                title, description, latitude, longitude, location, address,
+                title, description, latitude, longitude, location,
+                location_accuracy_meters, location_source, out_of_area, needs_location_review, address,
                 source, status, priority, idempotency_key, request_fingerprint, submitted_at
             ) VALUES (
                 :referenceNumber, :municipalityId, :citizenId, :categoryId, :wardId,
                 :title, :description, :latitude, :longitude,
                 ST_SetSRID(ST_MakePoint(:longitude, :latitude), 4326)::geography,
+                :accuracyMeters, :locationSource, :outOfArea, :needsLocationReview,
                 :address, :source, 'SUBMITTED', 'NORMAL', :idempotencyKey, :fingerprint, :submittedAt
             )
             RETURNING id
@@ -71,6 +73,10 @@ public interface ComplaintJpaRepository extends JpaRepository<Complaint, UUID> {
             @Param("description") String description,
             @Param("latitude") double latitude,
             @Param("longitude") double longitude,
+            @Param("accuracyMeters") Double accuracyMeters,
+            @Param("locationSource") String locationSource,
+            @Param("outOfArea") boolean outOfArea,
+            @Param("needsLocationReview") boolean needsLocationReview,
             @Param("address") String address,
             @Param("source") String source,
             @Param("idempotencyKey") UUID idempotencyKey,
@@ -84,6 +90,10 @@ public interface ComplaintJpaRepository extends JpaRepository<Complaint, UUID> {
                 longitude = :longitude,
                 location = ST_SetSRID(ST_MakePoint(:longitude, :latitude), 4326)::geography,
                 municipal_area_id = :wardId,
+                location_accuracy_meters = :accuracyMeters,
+                location_source = :locationSource,
+                out_of_area = :outOfArea,
+                needs_location_review = :needsLocationReview,
                 updated_at = CURRENT_TIMESTAMP,
                 version = version + 1
             WHERE id = :id AND citizen_id = :citizenId AND municipality_id = :municipalityId AND status = 'DRAFT'
@@ -94,7 +104,11 @@ public interface ComplaintJpaRepository extends JpaRepository<Complaint, UUID> {
             @Param("municipalityId") UUID municipalityId,
             @Param("latitude") double latitude,
             @Param("longitude") double longitude,
-            @Param("wardId") UUID wardId);
+            @Param("wardId") UUID wardId,
+            @Param("accuracyMeters") Double accuracyMeters,
+            @Param("locationSource") String locationSource,
+            @Param("outOfArea") boolean outOfArea,
+            @Param("needsLocationReview") boolean needsLocationReview);
 
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query(value = """
@@ -102,6 +116,8 @@ public interface ComplaintJpaRepository extends JpaRepository<Complaint, UUID> {
             SET reference_number = :referenceNumber,
                 municipal_area_id = :wardId,
                 location = ST_SetSRID(ST_MakePoint(:longitude, :latitude), 4326)::geography,
+                out_of_area = :outOfArea,
+                needs_location_review = :needsLocationReview,
                 status = 'SUBMITTED',
                 priority = 'NORMAL',
                 idempotency_key = :idempotencyKey,
@@ -122,6 +138,8 @@ public interface ComplaintJpaRepository extends JpaRepository<Complaint, UUID> {
             @Param("wardId") UUID wardId,
             @Param("latitude") double latitude,
             @Param("longitude") double longitude,
+            @Param("outOfArea") boolean outOfArea,
+            @Param("needsLocationReview") boolean needsLocationReview,
             @Param("idempotencyKey") UUID idempotencyKey,
             @Param("fingerprint") byte[] fingerprint,
             @Param("submittedAt") Instant submittedAt);

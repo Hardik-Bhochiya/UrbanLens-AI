@@ -11,7 +11,11 @@ import com.urbanlens.common.PageResponse;
 import com.urbanlens.complaint.service.ComplaintService;
 import com.urbanlens.department.dto.DepartmentDtos.DepartmentResponse;
 import com.urbanlens.department.service.DepartmentAdminService;
+import com.urbanlens.evidence.service.DatabaseComplaintEvidencePort;
+import com.urbanlens.evidence.service.EvidenceService;
 import com.urbanlens.location.PostGisComplaintLocationResolver;
+import com.urbanlens.location.repository.SpatialRepository;
+import com.urbanlens.location.service.LocationService;
 import com.urbanlens.municipality.dto.MunicipalityDtos.MunicipalAreaResponse;
 import com.urbanlens.municipality.service.MunicipalityAdminService;
 import com.urbanlens.security.AuthPrincipal;
@@ -70,6 +74,10 @@ class MasterDataAuthorizationTest {
     @MockitoBean private AuditService auditService;
     @MockitoBean private ComplaintService complaintService;
     @MockitoBean private PostGisComplaintLocationResolver locationResolver;
+    @MockitoBean private EvidenceService evidenceService;
+    @MockitoBean private DatabaseComplaintEvidencePort evidencePort;
+    @MockitoBean private SpatialRepository spatialRepository;
+    @MockitoBean private LocationService locationService;
 
     @Test
     void anonymousRequestsToSecuredMasterDataRoutesReturn401() throws Exception {
@@ -93,22 +101,19 @@ class MasterDataAuthorizationTest {
     @Test
     void publicCategoryEndpointAllowsAnonymousReadOnlyAccessAndValidatesParams() throws Exception {
         var sample = new PublicCategoryResponse(CATEGORY_ID, "road_damage", "Road damage", "Potholes");
-        when(categoryService.listPublicActiveCategories(eq("pilot"), eq(0), eq(20)))
+        when(categoryService.listPublicActiveCategories(eq(0), eq(20)))
                 .thenReturn(new PageResponse<>(List.of(sample), 0, 20, 1, 1, false));
 
-        mvc.perform(get("/api/v1/municipalities/pilot/categories"))
+        mvc.perform(get("/api/v1/public/categories"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.items[0].code").value("road_damage"))
                 .andExpect(jsonPath("$.data.totalElements").value(1));
 
-        mvc.perform(get("/api/v1/municipalities/BAD CODE!/categories"))
+        mvc.perform(get("/api/v1/public/categories?page=-1"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"));
-        mvc.perform(get("/api/v1/municipalities/pilot/categories?page=-1"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"));
-        mvc.perform(get("/api/v1/municipalities/pilot/categories?size=101"))
+        mvc.perform(get("/api/v1/public/categories?size=101"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"));
     }

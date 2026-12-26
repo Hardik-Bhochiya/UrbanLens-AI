@@ -5,7 +5,11 @@ import com.urbanlens.auth.repository.AuthSessionRepository;
 import com.urbanlens.category.service.CategoryService;
 import com.urbanlens.complaint.service.ComplaintService;
 import com.urbanlens.department.service.DepartmentAdminService;
+import com.urbanlens.evidence.service.DatabaseComplaintEvidencePort;
+import com.urbanlens.evidence.service.EvidenceService;
 import com.urbanlens.location.PostGisComplaintLocationResolver;
+import com.urbanlens.location.repository.SpatialRepository;
+import com.urbanlens.location.service.LocationService;
 import com.urbanlens.municipality.service.MunicipalityAdminService;
 import com.urbanlens.user.UserIdentityRepository;
 import java.util.UUID;
@@ -57,6 +61,18 @@ class HealthTest {
 
     @MockitoBean
     private PostGisComplaintLocationResolver locationResolver;
+
+    @MockitoBean
+    private EvidenceService evidenceService;
+
+    @MockitoBean
+    private DatabaseComplaintEvidencePort evidencePort;
+
+    @MockitoBean
+    private SpatialRepository spatialRepository;
+
+    @MockitoBean
+    private LocationService locationService;
 
     @Test
     void healthResponsesPreserveTheirPublicContracts(@Autowired MockMvc mvc) throws Exception {

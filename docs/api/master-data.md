@@ -78,7 +78,7 @@ Every administrative mutation records an `audit_events` row containing `municipa
 | --- | --- | --- | --- |
 | `GET /api/v1/categories` | Authenticated (any active role) | List active categories in the caller's municipality | `200` |
 | `GET /api/v1/categories/{id}` | Authenticated (any active role) | Read a single active category in the caller's municipality | `200` |
-| `GET /api/v1/municipalities/{municipalityCode}/categories` | Public | List active categories for an active municipality | `200` |
+| `GET /api/v1/public/categories` | Public | List active categories for the configured city | `200` |
 
 Public and citizen responses return only `{id, code, name, description}` and never expose internal routing, department, or version fields.
 

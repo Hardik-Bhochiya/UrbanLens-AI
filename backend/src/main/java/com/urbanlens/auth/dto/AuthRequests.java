@@ -5,21 +5,17 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.util.UUID;
 
 public final class AuthRequests {
-    private static final String MUNICIPALITY_CODE = "^[a-z0-9][a-z0-9_-]{0,62}$";
-
     private AuthRequests() {
     }
 
     public record Register(
             @NotBlank @Email @Size(max = 254) String email,
             @NotBlank @Size(max = 160) String displayName,
-            @JsonProperty(access = JsonProperty.Access.WRITE_ONLY) @NotNull @Size(min = 12, max = 72) String password,
-            @NotBlank @Pattern(regexp = MUNICIPALITY_CODE) String municipalityCode) {
+            @JsonProperty(access = JsonProperty.Access.WRITE_ONLY) @NotNull @Size(min = 12, max = 72) String password) {
 
         @JsonAnySetter
         void rejectUnknown(String property, Object value) {
@@ -34,8 +30,7 @@ public final class AuthRequests {
 
     public record Login(
             @NotBlank @Email @Size(max = 254) String email,
-            @JsonProperty(access = JsonProperty.Access.WRITE_ONLY) @NotNull @Size(min = 1, max = 72) String password,
-            @NotBlank @Pattern(regexp = MUNICIPALITY_CODE) String municipalityCode) {
+            @JsonProperty(access = JsonProperty.Access.WRITE_ONLY) @NotNull @Size(min = 1, max = 72) String password) {
         @Override
         public String toString() {
             return "Login[redacted]";

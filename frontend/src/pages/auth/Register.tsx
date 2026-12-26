@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
-import { defaultMunicipalityCode } from '../../config/env'
 import { extractErrorMessage } from './Login'
 
 export default function Register() {
@@ -11,7 +10,6 @@ export default function Register() {
   const [displayName, setDisplayName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [municipalityCode, setMunicipalityCode] = useState(defaultMunicipalityCode)
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
@@ -24,7 +22,7 @@ export default function Register() {
     }
     setSubmitting(true)
     try {
-      await register({ email, displayName, password, municipalityCode })
+      await register({ email, displayName, password })
       navigate('/login', { replace: true })
     } catch (err) {
       setError(extractErrorMessage(err) || 'Registration failed')
@@ -66,14 +64,6 @@ export default function Register() {
             className="mt-1 w-full rounded-lg border border-[#1c241c] bg-white/[0.03] px-3 py-2 text-white outline-none focus:border-[#7CFF3A]"
           />
           <p className="mt-1 text-xs text-slate-500">At least 12 characters.</p>
-        </div>
-        <div>
-          <label className="block text-sm font-medium text-slate-200" htmlFor="municipality">Municipality code</label>
-          <input
-            id="municipality" required value={municipalityCode}
-            onChange={(e) => setMunicipalityCode(e.target.value)}
-            className="mt-1 w-full rounded-lg border border-[#1c241c] bg-white/[0.03] px-3 py-2 text-white outline-none focus:border-[#7CFF3A]"
-          />
         </div>
 
         {error && <p role="alert" className="text-sm text-rose-400">{error}</p>}

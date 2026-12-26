@@ -63,7 +63,7 @@ public class AuthService {
             throw invalidCredentials();
         }
 
-        UUID municipalityId = users.activeMunicipality(request.municipalityCode())
+        UUID municipalityId = users.activeMunicipality()
                 .orElseThrow(AuthService::invalidCredentials);
         if (!users.lockActiveAccount(account.userId())
                 || users.findActiveMember(account.userId(), municipalityId).isEmpty()) {

@@ -13,11 +13,13 @@ import com.urbanlens.user.repository.RoleJpaRepository;
 import com.urbanlens.user.repository.UserAccountJpaRepository;
 import com.urbanlens.user.repository.UserRoleJpaRepository;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Repository;
 
@@ -32,21 +34,36 @@ public class UserIdentityRepository {
     private final DepartmentMemberJpaRepository departmentMembers;
     private final RoleJpaRepository roles;
     private final UserRoleJpaRepository userRoles;
+    private final String configuredMunicipalityCode;
 
     public UserIdentityRepository(UserAccountJpaRepository users, MunicipalityJpaRepository municipalities,
             DepartmentJpaRepository departments, DepartmentMemberJpaRepository departmentMembers,
-            RoleJpaRepository roles, UserRoleJpaRepository userRoles) {
+            RoleJpaRepository roles, UserRoleJpaRepository userRoles,
+            @Value("${urbanlens.municipality.code:}") String configuredMunicipalityCode) {
         this.users = users;
         this.municipalities = municipalities;
         this.departments = departments;
         this.departmentMembers = departmentMembers;
         this.roles = roles;
         this.userRoles = userRoles;
+        this.configuredMunicipalityCode = configuredMunicipalityCode == null ? "" : configuredMunicipalityCode.strip();
     }
 
     public Optional<Credentials> findActiveCredentials(String email) {
         return users.findByEmailAndStatusAndPasswordHashIsNotNull(email, ACTIVE_STATUS)
                 .map(user -> new Credentials(user.getId(), user.getEmail(), user.getPasswordHash()));
+    }
+
+    public Optional<UUID> activeMunicipality() {
+        if (!configuredMunicipalityCode.isEmpty()) {
+            return municipalities.findByCodeAndActiveTrue(configuredMunicipalityCode).map(Municipality::getId);
+        }
+        List<Municipality> active = municipalities.findAllByActiveTrue();
+        if (active.size() > 1) {
+            throw new IllegalStateException(
+                    "Multiple active municipalities found; configure urbanlens.municipality.code");
+        }
+        return active.stream().findFirst().map(Municipality::getId);
     }
 
     public Optional<UUID> activeMunicipality(String code) {

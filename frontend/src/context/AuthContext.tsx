@@ -19,7 +19,8 @@ export type UserProfile = {
   departmentIds: string[]
 }
 
-type ApiResponse<T> = { success: boolean; data: T; error: string | null }
+type ApiError = { code: string; message: string; validationErrors: { field: string; code: string }[] }
+type ApiResponse<T> = { success: boolean; data: T; error: ApiError | null }
 
 type Tokens = {
   accessToken: string
@@ -31,12 +32,11 @@ type Tokens = {
 type AuthContextValue = {
   user: UserProfile | null
   loading: boolean
-  login: (email: string, password: string, municipalityCode: string) => Promise<void>
+  login: (email: string, password: string) => Promise<void>
   register: (input: {
     email: string
     displayName: string
     password: string
-    municipalityCode: string
   }) => Promise<void>
   logout: () => Promise<void>
 }
@@ -81,11 +81,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return profile
   }
 
-  async function login(email: string, password: string, municipalityCode: string) {
+  async function login(email: string, password: string) {
     const res = await api.post<ApiResponse<Tokens>>('/auth/login', {
       email,
       password,
-      municipalityCode,
     })
     const tokens = res.data.data
     localStorage.setItem(ACCESS_KEY, tokens.accessToken)
@@ -97,7 +96,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     email: string
     displayName: string
     password: string
-    municipalityCode: string
   }) {
     await api.post<ApiResponse<UserProfile>>('/auth/register', input)
   }
@@ -131,5 +129,5 @@ export function useAuth() {
 export function primaryRole(user: UserProfile | null): Role | null {
   if (!user || !user.roles?.length) return null
   const order: Role[] = ['ADMIN', 'CMO', 'OFFICER', 'CITIZEN']
-  return order.find((r) => user.roles.includes(r)) ?? user.roles[0]
+  return order.find((r) => user.roles.includes(r)) ?? user.roles[0] ?? null
 }

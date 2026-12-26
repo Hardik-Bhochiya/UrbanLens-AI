@@ -24,6 +24,7 @@ import com.urbanlens.complaint.port.ComplaintLocationResolver.LocationResolution
 import com.urbanlens.complaint.port.ComplaintRoutingHook;
 import com.urbanlens.complaint.repository.ComplaintJpaRepository;
 import com.urbanlens.complaint.repository.ComplaintStatusHistoryJpaRepository;
+import com.urbanlens.location.entity.LocationSource;
 import com.urbanlens.municipality.repository.MunicipalAreaJpaRepository;
 import com.urbanlens.municipality.repository.MunicipalityJpaRepository;
 import com.urbanlens.security.AuthPrincipal;
@@ -124,8 +125,12 @@ public class ComplaintService {
         draft = complaints.saveAndFlush(draft);
 
         if (request.latitude() != null && request.longitude() != null) {
+            boolean outOfArea = location != null && !location.withinMunicipality();
+            LocationSource source = request.locationSource() == null
+                    ? LocationSource.MANUAL_PIN : request.locationSource();
             complaints.updateDraftLocation(draft.getId(), actor.userId(), actor.municipalityId(),
-                    request.latitude(), request.longitude(), location == null ? null : location.wardId());
+                    request.latitude(), request.longitude(), location == null ? null : location.wardId(),
+                    request.locationAccuracyMeters(), source.name(), outOfArea, outOfArea);
             draft = complaints.findByIdAndCitizenIdAndMunicipalityId(
                     draft.getId(), actor.userId(), actor.municipalityId())
                     .orElseThrow(ComplaintService::notFound);
@@ -170,8 +175,15 @@ public class ComplaintService {
         draft = complaints.saveAndFlush(draft);
 
         if (updateLocation) {
+            boolean outOfArea = !location.withinMunicipality();
+            LocationSource source = request.locationSource() == null
+                    ? (draft.getLocationSource() == null ? LocationSource.MANUAL_PIN : draft.getLocationSource())
+                    : request.locationSource();
+            Double accuracy = request.locationAccuracyMeters() == null
+                    ? draft.getLocationAccuracyMeters() : request.locationAccuracyMeters();
             complaints.updateDraftLocation(draft.getId(), actor.userId(), actor.municipalityId(),
-                    request.latitude(), request.longitude(), location.wardId());
+                    request.latitude(), request.longitude(), location.wardId(),
+                    accuracy, source.name(), outOfArea, outOfArea);
             draft = complaints.findByIdAndCitizenIdAndMunicipalityId(
                     draft.getId(), actor.userId(), actor.municipalityId())
                     .orElseThrow(ComplaintService::notFound);
@@ -228,11 +240,14 @@ public class ComplaintService {
                 actor.municipalityId(), request.categoryId(), title, description,
                 request.latitude(), request.longitude(), address, source);
 
+        LocationSource locationSource = request.locationSource() == null
+                ? LocationSource.MANUAL_PIN : request.locationSource();
         SubmissionResult result;
         try {
             result = Objects.requireNonNull(writeTx.execute(status -> submitComplaintInTransaction(
                     actor, request.categoryId(), title, description,
-                    request.latitude(), request.longitude(), address, source, resolvedIdempotencyKey, fingerprint)));
+                    request.latitude(), request.longitude(), request.locationAccuracyMeters(), locationSource,
+                    address, source, resolvedIdempotencyKey, fingerprint)));
         } catch (DataIntegrityViolationException exception) {
             if (!isIdempotencyViolation(exception)) {
                 throw exception;
@@ -309,10 +324,11 @@ public class ComplaintService {
         Instant submittedAt = clock.instant();
         long nextSeq = statusHistory.findMaxSequenceNoByComplaintId(draft.getId()) + 1;
 
+        boolean outOfArea = !location.withinMunicipality();
         int updated = complaints.markDraftSubmitted(
                 draft.getId(), actor.userId(), actor.municipalityId(),
                 referenceNumber, location.wardId(), draft.getLatitude(), draft.getLongitude(),
-                idempotencyKey, fingerprint, submittedAt);
+                outOfArea, outOfArea, idempotencyKey, fingerprint, submittedAt);
         if (updated != 1) {
             throw new ApiException(HttpStatus.CONFLICT, ErrorCode.INVALID_COMPLAINT_STATE);
         }
@@ -329,7 +345,8 @@ public class ComplaintService {
     }
 
     private SubmissionResult submitComplaintInTransaction(AuthPrincipal actor, UUID categoryId, String title,
-            String description, double latitude, double longitude, String address, ComplaintSource source,
+            String description, double latitude, double longitude, Double accuracyMeters,
+            LocationSource locationSource, String address, ComplaintSource source,
             UUID idempotencyKey, byte[] fingerprint) {
         var existing = complaints.findByCitizenIdAndIdempotencyKey(actor.userId(), idempotencyKey);
         if (existing.isPresent()) {
@@ -338,13 +355,15 @@ public class ComplaintService {
 
         Category category = resolveRequiredActiveCategory(actor.municipalityId(), categoryId);
         LocationResolution location = resolveRequiredLocation(actor.municipalityId(), latitude, longitude);
+        boolean outOfArea = !location.withinMunicipality();
 
         String referenceNumber = generateReferenceNumber();
         Instant submittedAt = clock.instant();
 
         UUID complaintId = complaints.insertSubmitted(
                 referenceNumber, actor.municipalityId(), actor.userId(), category.getId(),
-                location.wardId(), title, description, latitude, longitude, address,
+                location.wardId(), title, description, latitude, longitude,
+                accuracyMeters, locationSource.name(), outOfArea, outOfArea, address,
                 source.name(), idempotencyKey, fingerprint, submittedAt);
 
         Complaint saved = complaints.findByIdAndCitizenIdAndMunicipalityId(
@@ -434,9 +453,6 @@ public class ComplaintService {
         } catch (DataAccessException invalid) {
             throw new ApiException(HttpStatus.BAD_REQUEST, ErrorCode.INVALID_GEOMETRY);
         }
-        if (!resolution.withinMunicipality()) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, ErrorCode.LOCATION_OUT_OF_BOUNDS);
-        }
         return resolution;
     }
 
@@ -478,6 +494,10 @@ public class ComplaintService {
                 complaint.getDescription(),
                 complaint.getLatitude(),
                 complaint.getLongitude(),
+                complaint.getLocationAccuracyMeters(),
+                complaint.getLocationSource(),
+                complaint.isOutOfArea(),
+                complaint.isNeedsLocationReview(),
                 complaint.getAddress(),
                 complaint.getSource(),
                 complaint.getStatus(),
@@ -509,6 +529,10 @@ public class ComplaintService {
                 complaint.getTitle(),
                 complaint.getLatitude(),
                 complaint.getLongitude(),
+                complaint.getLocationAccuracyMeters(),
+                complaint.getLocationSource(),
+                complaint.isOutOfArea(),
+                complaint.isNeedsLocationReview(),
                 complaint.getAddress(),
                 complaint.getSource(),
                 complaint.getStatus(),

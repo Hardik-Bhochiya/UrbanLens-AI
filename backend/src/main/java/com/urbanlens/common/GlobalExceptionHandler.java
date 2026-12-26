@@ -21,6 +21,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 @RestControllerAdvice
@@ -53,6 +54,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                         });
                     })));
             case HttpMessageNotReadableException ignored -> ApiResponse.failure(ErrorCode.MALFORMED_REQUEST);
+            case MaxUploadSizeExceededException ignored -> ApiResponse.failure(ErrorCode.PAYLOAD_TOO_LARGE);
             default -> ApiResponse.failure(errorCode(status));
         };
         return super.handleExceptionInternal(exception, response, headers, status, request);

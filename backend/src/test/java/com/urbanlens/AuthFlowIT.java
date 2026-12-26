@@ -55,6 +55,7 @@ class AuthFlowIT {
     private static final String AUTH = "/api/v1/auth";
     private static final String ADMIN_USERS = "/api/v1/admin/users";
     private final List<Municipality> municipalities = new ArrayList<>();
+    private final List<UUID> fixtureDepartments = new ArrayList<>();
     private final List<String> fixtureEmails = new ArrayList<>();
 
     @Autowired private MockMvc mvc;
@@ -67,7 +68,14 @@ class AuthFlowIT {
 
     @BeforeEach
     void createPilot() {
-        pilot = createMunicipality();
+        UUID pilotId = Objects.requireNonNull(database.queryForObject(
+                "SELECT id FROM municipalities WHERE code = 'pilot'", UUID.class));
+        UUID departmentId = Objects.requireNonNull(database.queryForObject("""
+                INSERT INTO departments (municipality_id, code, name)
+                VALUES (?, ?, 'Fixture roads department') RETURNING id
+                """, UUID.class, pilotId, "fr01-" + UUID.randomUUID()));
+        fixtureDepartments.add(departmentId);
+        pilot = new Municipality(pilotId, "pilot", departmentId);
     }
 
     @AfterEach
@@ -77,6 +85,9 @@ class AuthFlowIT {
             database.update("DELETE FROM user_roles WHERE user_id = (SELECT id FROM users WHERE email = ?)", email);
             database.update("DELETE FROM department_members WHERE user_id = (SELECT id FROM users WHERE email = ?)", email);
             database.update("DELETE FROM users WHERE email = ?", email);
+        }
+        for (UUID departmentId : fixtureDepartments) {
+            database.update("DELETE FROM departments WHERE id = ?", departmentId);
         }
         for (Municipality municipality : municipalities) {
             database.update("DELETE FROM departments WHERE id = ?", municipality.departmentId());
@@ -88,17 +99,20 @@ class AuthFlowIT {
     void registersOnlyCitizensValidatesInputAndEnforcesNormalizedUniqueness() throws Exception {
         String email = fixtureEmail();
         var escalatingRequest = Map.of("email", email, "displayName", "Citizen", "password", PASSWORD,
-                "municipalityCode", pilot.code(), "roles", List.of("ADMIN"));
+                "roles", List.of("ADMIN"));
         send(AUTH + "/register", escalatingRequest).andExpect(status().isBadRequest());
         assertThat(database.queryForObject("SELECT count(*) FROM users WHERE email = ?", Long.class, email)).isZero();
 
-        send(AUTH + "/register", Map.of("email", "not-email", "displayName", "", "password", "short",
-                        "municipalityCode", pilot.code()))
+        var cityInjectedRequest = Map.of("email", email, "displayName", "Citizen", "password", PASSWORD,
+                "municipalityCode", pilot.code());
+        send(AUTH + "/register", cityInjectedRequest).andExpect(status().isBadRequest());
+
+        send(AUTH + "/register", Map.of("email", "not-email", "displayName", "", "password", "short"))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"));
-        send(AUTH + "/register", registration(email, pilot.code(), "🌳".repeat(19)))
+        send(AUTH + "/register", registration(email, "🌳".repeat(19)))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error.validationErrors[0].field").value("password"));
 
-        send(AUTH + "/register", registration(email.toUpperCase(Locale.ROOT), pilot.code(), PASSWORD))
+        send(AUTH + "/register", registration(email.toUpperCase(Locale.ROOT), PASSWORD))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.data.email").value(email))
                 .andExpect(jsonPath("$.data.roles.length()").value(1))
@@ -106,7 +120,7 @@ class AuthFlowIT {
         String hash = database.queryForObject("SELECT password_hash FROM users WHERE email = ?", String.class, email);
         assertThat(passwords.matches(PASSWORD, hash)).isTrue();
 
-        send(AUTH + "/register", registration(email, pilot.code(), PASSWORD))
+        send(AUTH + "/register", registration(email, PASSWORD))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.error.code").value("EMAIL_ALREADY_REGISTERED"));
         assertThat(database.queryForObject("SELECT count(*) FROM users WHERE email = ?", Long.class, email)).isEqualTo(1L);
@@ -118,7 +132,6 @@ class AuthFlowIT {
         register(email, pilot);
         assertInvalidLogin(email, "wrong-password", pilot);
         assertInvalidLogin(fixtureEmail(), PASSWORD, pilot);
-        assertInvalidLogin(email, PASSWORD, createMunicipality());
 
         database.update("UPDATE users SET status = 'disabled' WHERE email = ?", email);
         assertInvalidLogin(email, PASSWORD, pilot);
@@ -228,7 +241,12 @@ class AuthFlowIT {
 
         Municipality other = createMunicipality();
         createOfficer(officerRequest(fixtureEmail(), other.departmentId()), adminToken).andExpect(status().isNotFound());
-        UUID outsider = register(fixtureEmail(), other);
+        String outsiderEmail = fixtureEmail();
+        UUID outsider = Objects.requireNonNull(database.queryForObject("""
+                INSERT INTO users (email, display_name, password_hash, status)
+                VALUES (?, 'Outsider', ?, 'active') RETURNING id
+                """, UUID.class, outsiderEmail, passwords.encode(PASSWORD)));
+        grant(outsider, other, "citizen");
         changeStatus(outsider, "DISABLED", adminToken).andExpect(status().isNotFound());
         UUID shared = register(fixtureEmail(), pilot);
         grant(shared, other, "citizen");
@@ -278,12 +296,12 @@ class AuthFlowIT {
     }
 
     private UUID register(String email, Municipality municipality) throws Exception {
-        return UUID.fromString(data(send(AUTH + "/register", registration(email, municipality.code(), PASSWORD))
+        return UUID.fromString(data(send(AUTH + "/register", registration(email, PASSWORD))
                 .andExpect(status().isCreated())).path("id").asText());
     }
 
-    private Map<String, String> registration(String email, String code, String password) {
-        return Map.of("email", email, "displayName", "Test citizen", "password", password, "municipalityCode", code);
+    private Map<String, String> registration(String email, String password) {
+        return Map.of("email", email, "displayName", "Test citizen", "password", password);
     }
 
     private Map<String, Object> officerRequest(String email, UUID departmentId) {
@@ -291,17 +309,17 @@ class AuthFlowIT {
     }
 
     private JsonNode login(String email, Municipality municipality) throws Exception {
-        return data(send(AUTH + "/login", loginRequest(email, PASSWORD, municipality))
+        return data(send(AUTH + "/login", loginRequest(email, PASSWORD))
                 .andExpect(status().isOk()).andExpect(header().doesNotExist(HttpHeaders.SET_COOKIE)));
     }
 
     private void assertInvalidLogin(String email, String password, Municipality municipality) throws Exception {
-        send(AUTH + "/login", loginRequest(email, password, municipality)).andExpect(status().isUnauthorized())
+        send(AUTH + "/login", loginRequest(email, password)).andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.error.code").value("INVALID_CREDENTIALS"));
     }
 
-    private Map<String, String> loginRequest(String email, String password, Municipality municipality) {
-        return Map.of("email", email, "password", password, "municipalityCode", municipality.code());
+    private Map<String, String> loginRequest(String email, String password) {
+        return Map.of("email", email, "password", password);
     }
 
     private JsonNode data(ResultActions result) throws Exception {

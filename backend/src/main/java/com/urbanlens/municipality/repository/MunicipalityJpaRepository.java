@@ -2,6 +2,7 @@ package com.urbanlens.municipality.repository;
 
 import com.urbanlens.municipality.entity.Municipality;
 import jakarta.persistence.LockModeType;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -12,6 +13,8 @@ import org.springframework.data.repository.query.Param;
 
 public interface MunicipalityJpaRepository extends JpaRepository<Municipality, UUID> {
     Optional<Municipality> findByCodeAndActiveTrue(String code);
+
+    List<Municipality> findAllByActiveTrue();
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT m FROM Municipality m WHERE m.id = :id")

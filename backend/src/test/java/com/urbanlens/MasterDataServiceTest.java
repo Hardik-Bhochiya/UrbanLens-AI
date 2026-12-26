@@ -75,7 +75,7 @@ class MasterDataServiceTest {
         municipalityService = new MunicipalityAdminService(municipalities, wards, audit);
         departmentService = new DepartmentAdminService(municipalities, departments, departmentMembers,
                 users, userRoles, audit);
-        categoryService = new CategoryService(municipalities, categories, departments, mappings, audit);
+        categoryService = new CategoryService(municipalities, categories, departments, mappings, audit, "pilot");
         municipality = instantiate(Municipality.class);
         setField(municipality, "id", MUNICIPALITY_ID);
         setField(municipality, "code", "pilot");

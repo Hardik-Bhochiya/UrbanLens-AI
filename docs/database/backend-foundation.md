@@ -8,7 +8,7 @@ For production, provision the extension binaries and enable `postgis` and `vecto
 
 ## Verify locally
 
-1. From the repository root, run `docker compose config --quiet`, then `docker compose up -d --build --wait postgres`. If port 5432 is unavailable, set `POSTGRES_PORT=55432` for Compose and `DATABASE_URL=jdbc:postgresql://127.0.0.1:55432/urbanlens` in the shell running Spring or the integration test. The Compose backend always uses the internal PostgreSQL port by default.
+1. From the repository root, run `docker compose config --quiet`, then `docker compose up -d --build --wait postgres`. If port 5432 is unavailable, set `POSTGRES_PORT=55432` for Compose and `DB_PORT=55432` in the shell running Spring or the integration test. The Compose backend always connects to `postgres:5432` on the internal Docker network.
 2. From the [backend directory](../../backend/), run `.\mvnw.cmd -Ppostgres-it verify` on Windows (or `./mvnw -Ppostgres-it verify` on Unix). Use only a dedicated development database: this starts the app and applies pending migrations. It checks Flyway, both extensions, and both health responses over HTTP.
 3. For a manual check, start Spring with `dev` (see the [root README](../../README.md)), then request `/api/health`, `/actuator/health` and `/actuator/health/db`. Expect HTTP 200, 200 and 403 respectively. With a local-only test instance, stop PostgreSQL with `docker compose stop postgres`: the API liveness route should still respond 200, while aggregate health should report 503. Restart PostgreSQL with `docker compose start postgres`.
 

@@ -193,15 +193,13 @@ class ComplaintFlowIT {
                         .content(json.writeValueAsString(Map.of(
                                 "email", email,
                                 "displayName", "FR02 Citizen",
-                                "password", PASSWORD,
-                                "municipalityCode", "pilot"))))
+                                "password", PASSWORD))))
                 .andExpect(status().isCreated());
         return data(mvc.perform(post("/api/v1/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(Map.of(
                                 "email", email,
-                                "password", PASSWORD,
-                                "municipalityCode", "pilot"))))
+                                "password", PASSWORD))))
                 .andExpect(status().isOk()))
                 .path("accessToken").asText();
     }

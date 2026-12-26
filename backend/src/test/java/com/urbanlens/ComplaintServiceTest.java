@@ -56,6 +56,7 @@ import org.springframework.transaction.support.SimpleTransactionStatus;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyDouble;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -120,7 +121,8 @@ class ComplaintServiceTest {
     @Test
     void citizenSubmitsWaterShortageComplaintWithoutImageAndCreatesInitialHistory() throws Exception {
         var request = new CreateComplaintRequest(CATEGORY_ID, "Water shortage",
-                "No drinking water supply since morning.", 19.01, 72.85, "Sector 4", null, IDEMPOTENCY_KEY);
+                "No drinking water supply since morning.", 19.01, 72.85, null, null, "Sector 4", null,
+                IDEMPOTENCY_KEY);
         byte[] fingerprint = ComplaintFingerprint.forDirectSubmission(
                 MUNICIPALITY_ID, CATEGORY_ID, "Water shortage",
                 "No drinking water supply since morning.", 19.01, 72.85, "Sector 4", ComplaintSource.MANUAL);
@@ -134,6 +136,7 @@ class ComplaintServiceTest {
         when(complaints.insertSubmitted(eq("UL-2026-100001"), eq(MUNICIPALITY_ID), eq(CITIZEN_ID),
                 eq(CATEGORY_ID), eq(WARD_ID), eq("Water shortage"),
                 eq("No drinking water supply since morning."), eq(19.01), eq(72.85),
+                any(), eq("MANUAL_PIN"), eq(false), eq(false),
                 eq("Sector 4"), eq("MANUAL"), eq(IDEMPOTENCY_KEY), any(byte[].class), eq(FIXED_NOW)))
                 .thenReturn(COMPLAINT_ID);
         when(complaints.findByIdAndCitizenIdAndMunicipalityId(COMPLAINT_ID, CITIZEN_ID, MUNICIPALITY_ID))
@@ -173,7 +176,8 @@ class ComplaintServiceTest {
         when(statusHistory.findByComplaintIdOrderBySequenceNoAsc(COMPLAINT_ID)).thenReturn(List.of());
 
         var sameRequest = new CreateComplaintRequest(CATEGORY_ID, "Water shortage",
-                "No drinking water supply since morning.", 19.01, 72.85, "Sector 4", null, IDEMPOTENCY_KEY);
+                "No drinking water supply since morning.", 19.01, 72.85, null, null, "Sector 4", null,
+                IDEMPOTENCY_KEY);
         SubmissionResult replay = service.submitComplaint(ACTOR, sameRequest, IDEMPOTENCY_KEY);
         assertThat(replay.created()).isFalse();
         assertThat(replay.complaint().id()).isEqualTo(COMPLAINT_ID);
@@ -181,7 +185,7 @@ class ComplaintServiceTest {
         verify(analysisHook, never()).onComplaintSubmitted(any(), any(), any());
 
         var differentRequest = new CreateComplaintRequest(CATEGORY_ID, "Different title",
-                "Different description.", 19.01, 72.85, "Sector 4", null, IDEMPOTENCY_KEY);
+                "Different description.", 19.01, 72.85, null, null, "Sector 4", null, IDEMPOTENCY_KEY);
         assertThatThrownBy(() -> service.submitComplaint(ACTOR, differentRequest, IDEMPOTENCY_KEY))
                 .isInstanceOf(ApiException.class)
                 .satisfies(ex -> {
@@ -212,7 +216,8 @@ class ComplaintServiceTest {
         when(complaints.findByCitizenIdAndIdempotencyKey(CITIZEN_ID, IDEMPOTENCY_KEY))
                 .thenAnswer(inv -> Optional.ofNullable(insertedRef.get()));
         when(complaints.insertSubmitted(anyString(), any(), any(), any(), any(), anyString(), anyString(),
-                anyDouble(), anyDouble(), any(), anyString(), eq(IDEMPOTENCY_KEY), any(), any()))
+                anyDouble(), anyDouble(), any(), anyString(), anyBoolean(), anyBoolean(),
+                any(), anyString(), eq(IDEMPOTENCY_KEY), any(), any()))
                 .thenAnswer(inv -> {
                     if (insertAttempts.incrementAndGet() == 1) {
                         insertedRef.set(winner);
@@ -224,7 +229,8 @@ class ComplaintServiceTest {
                 });
 
         var request = new CreateComplaintRequest(CATEGORY_ID, "Water shortage",
-                "No drinking water supply since morning.", 19.01, 72.85, "Sector 4", null, IDEMPOTENCY_KEY);
+                "No drinking water supply since morning.", 19.01, 72.85, null, null, "Sector 4", null,
+                IDEMPOTENCY_KEY);
         var barrier = new CyclicBarrier(2);
         Callable<SubmissionResult> call = () -> {
             barrier.await(5, TimeUnit.SECONDS);
@@ -243,7 +249,7 @@ class ComplaintServiceTest {
     }
 
     @Test
-    void enforcesOwnershipOutOfBoundsLocationAndIncompleteDraftValidation() throws Exception {
+    void enforcesOwnershipFlagsOutOfAreaForReviewAndValidatesIncompleteDraft() throws Exception {
         var otherActor = new AuthPrincipal(OTHER_CITIZEN_ID, MUNICIPALITY_ID, SESSION_ID);
         when(complaints.findByIdAndCitizenIdAndMunicipalityId(COMPLAINT_ID, OTHER_CITIZEN_ID, MUNICIPALITY_ID))
                 .thenReturn(Optional.empty());
@@ -252,15 +258,31 @@ class ComplaintServiceTest {
                 .satisfies(ex -> assertThat(((ApiException) ex).status()).isEqualTo(HttpStatus.NOT_FOUND));
 
         var request = new CreateComplaintRequest(CATEGORY_ID, "Water shortage",
-                "No water", 10.0, 10.0, null, null, IDEMPOTENCY_KEY);
+                "No water", 10.0, 10.0, null, null, null, null, IDEMPOTENCY_KEY);
+        byte[] fp = ComplaintFingerprint.forDirectSubmission(
+                MUNICIPALITY_ID, CATEGORY_ID, "Water shortage", "No water", 10.0, 10.0, null, ComplaintSource.MANUAL);
+        Complaint outOfAreaComplaint = submittedComplaint(COMPLAINT_ID, "UL-2026-100002", fp);
+        setField(outOfAreaComplaint, "outOfArea", true);
+        setField(outOfAreaComplaint, "needsLocationReview", true);
+
         when(complaints.findByCitizenIdAndIdempotencyKey(CITIZEN_ID, IDEMPOTENCY_KEY)).thenReturn(Optional.empty());
         when(categories.findByIdAndMunicipalityId(CATEGORY_ID, MUNICIPALITY_ID)).thenReturn(Optional.of(waterCategory));
         when(locationResolver.resolve(MUNICIPALITY_ID, 10.0, 10.0)).thenReturn(new LocationResolution(false, null));
+        when(complaints.nextReferenceSequence()).thenReturn(100002L);
+        when(complaints.insertSubmitted(eq("UL-2026-100002"), eq(MUNICIPALITY_ID), eq(CITIZEN_ID),
+                eq(CATEGORY_ID), any(), eq("Water shortage"), eq("No water"), eq(10.0), eq(10.0),
+                any(), eq("MANUAL_PIN"), eq(true), eq(true),
+                any(), eq("MANUAL"), eq(IDEMPOTENCY_KEY), any(), eq(FIXED_NOW)))
+                .thenReturn(COMPLAINT_ID);
+        when(complaints.findByIdAndCitizenIdAndMunicipalityId(COMPLAINT_ID, CITIZEN_ID, MUNICIPALITY_ID))
+                .thenReturn(Optional.of(outOfAreaComplaint));
+        when(users.getReferenceById(CITIZEN_ID)).thenReturn(citizen);
+        when(evidencePort.findAttachedImageIds(COMPLAINT_ID)).thenReturn(List.of());
+        when(statusHistory.findByComplaintIdOrderBySequenceNoAsc(COMPLAINT_ID)).thenReturn(List.of());
 
-        assertThatThrownBy(() -> service.submitComplaint(ACTOR, request, IDEMPOTENCY_KEY))
-                .isInstanceOf(ApiException.class)
-                .satisfies(ex -> assertThat(((ApiException) ex).response().error().code())
-                        .isEqualTo(ErrorCode.LOCATION_OUT_OF_BOUNDS));
+        SubmissionResult outResult = service.submitComplaint(ACTOR, request, IDEMPOTENCY_KEY);
+        assertThat(outResult.complaint().outOfArea()).isTrue();
+        assertThat(outResult.complaint().needsLocationReview()).isTrue();
 
         Complaint emptyDraft = Complaint.newDraft(municipality, citizen, null, null, null, null, ComplaintSource.MANUAL);
         setField(emptyDraft, "id", COMPLAINT_ID);
@@ -285,7 +307,7 @@ class ComplaintServiceTest {
         when(categories.findByIdAndMunicipalityId(CATEGORY_ID, MUNICIPALITY_ID)).thenReturn(Optional.of(inactive));
 
         var request = new CreateComplaintRequest(CATEGORY_ID, "Water shortage",
-                "No water", 19.01, 72.85, null, null, IDEMPOTENCY_KEY);
+                "No water", 19.01, 72.85, null, null, null, null, IDEMPOTENCY_KEY);
         assertThatThrownBy(() -> service.submitComplaint(ACTOR, request, IDEMPOTENCY_KEY))
                 .isInstanceOf(ApiException.class)
                 .satisfies(ex -> assertThat(((ApiException) ex).response().error().code())

@@ -85,7 +85,16 @@ public class SecurityConfig {
                 paths.matcher(HttpMethod.POST, "/api/v1/complaints/drafts/{id}/submit"),
                 paths.matcher(HttpMethod.POST, "/api/v1/complaints"),
                 paths.matcher(HttpMethod.GET, "/api/v1/complaints/me"),
-                paths.matcher(HttpMethod.GET, "/api/v1/complaints/{id}"));
+                paths.matcher(HttpMethod.GET, "/api/v1/complaints/{id}"),
+                paths.matcher(HttpMethod.POST, "/api/v1/complaints/{id}/images"),
+                paths.matcher(HttpMethod.GET, "/api/v1/complaints/{id}/images"),
+                paths.matcher(HttpMethod.GET, "/api/v1/images/{id}/access-url"),
+                paths.matcher(HttpMethod.DELETE, "/api/v1/images/{id}"),
+                paths.matcher(HttpMethod.POST, "/api/v1/locations/geocode"),
+                paths.matcher(HttpMethod.POST, "/api/v1/locations/reverse-geocode"),
+                paths.matcher(HttpMethod.POST, "/api/v1/locations/validate"),
+                paths.matcher(HttpMethod.GET, "/api/v1/locations/nearby"),
+                paths.matcher(HttpMethod.GET, "/api/v1/municipalities/{id}/wards"));
         var secured = new OrRequestMatcher(adminPaths, sessionPaths);
         var bearerResolver = new DefaultBearerTokenResolver();
         AuthenticationEntryPoint unauthorized = (request, response, failure) -> {
@@ -113,7 +122,7 @@ public class SecurityConfig {
                         .jwt(resource -> resource.jwtAuthenticationConverter(jwt::authenticate)))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.GET, "/api/health", "/actuator/health",
-                                "/api/v1/municipalities/{municipalityCode}/categories").permitAll()
+                                "/api/v1/public/categories").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login",
                                 "/api/v1/auth/refresh").permitAll()
                         .requestMatchers(adminPaths).hasRole("ADMIN")

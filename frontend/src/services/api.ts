@@ -1,9 +1,3 @@
-<<<<<<< HEAD
-import axios from 'axios'
-import { apiBaseUrl } from '../config/env'
-
-export const api = axios.create({ baseURL: apiBaseUrl, timeout: 10000 })
-=======
 import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios'
 import { apiBaseUrl } from '../config/env'
 
@@ -55,7 +49,13 @@ api.interceptors.response.use(
       | (InternalAxiosRequestConfig & { _retried?: boolean })
       | undefined
 
-    if (error.response?.status === 401 && original && !original._retried) {
+    const url = original?.url ?? ''
+    const isAuthEndpoint =
+      url.includes('/auth/login') ||
+      url.includes('/auth/register') ||
+      url.includes('/auth/refresh')
+
+    if (error.response?.status === 401 && original && !original._retried && !isAuthEndpoint) {
       original._retried = true
       const newToken = await refreshAccessToken()
       if (newToken) {
@@ -73,4 +73,3 @@ api.interceptors.response.use(
     return Promise.reject(error)
   }
 )
->>>>>>> e7f556e6073286e1404d1dfbceabc735d005605b
